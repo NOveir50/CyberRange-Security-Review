@@ -163,10 +163,11 @@ def logout():
 def dashboard():
     comps=db().execute("SELECT * FROM competitions ORDER BY id DESC").fetchall()
     anns=db().execute("SELECT announcements.*,users.username author FROM announcements JOIN users ON users.id=announcements.author_id ORDER BY id DESC").fetchall()
-    body="<h1>CyberRange Operations Hub</h1><p>Welcome, "+str(session.get("user_id"))+"</p>"
-    for c in comps: body+=f"<div class=card><h2>{c['name']}</h2><p>{c['description']}</p><a href=/competition/{c['id']}>Open competition</a> <a href=/leaderboard/{c['id']}>Leaderboard</a></div>"
-    for a in anns: body+=f"<div class=card><h3>{escape(a['title'])}</h3><div>{escape(a['body'])}</div><small>By {escape(a['author'])}</small></div>"    return page(body)
-
+    return page("""<h1>CyberRange Operations Hub</h1><p>Welcome, {{uid}}</p>
+      {% for c in comps %}<div class=card><h2>{{c.name}}</h2><p>{{c.description}}</p><a href="/competition/{{c.id}}">Open competition</a> <a href="/leaderboard/{{c.id}}">Leaderboard</a></div>{% endfor %}
+      {% for a in anns %}<div class=card><h3>{{a.title}}</h3><div>{{a.body}}</div><small>By {{a.author}}</small></div>{% endfor %}""",
+      uid=session.get("user_id"), comps=comps, anns=anns)
+    
 @app.route("/competition/<int:cid>")
 @login_required
 def competition(cid):
