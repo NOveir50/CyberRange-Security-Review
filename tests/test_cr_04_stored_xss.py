@@ -7,3 +7,7 @@ def test_announcement_body_is_escaped_on_dashboard(client, login):
     html = client.get("/dashboard").get_data(as_text=True)
     assert payload not in html
     assert "&lt;script&gt;" in html
+
+
+
+
