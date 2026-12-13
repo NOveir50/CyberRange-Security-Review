@@ -1,0 +1,4 @@
+{
+  "_how_to_use": "Add an entry only after a team member has reviewed the finding. Copy fingerprint, rule_id and file from the JSON report. The change to this file must go through a reviewed pull request.",
+  "entries": []
+}

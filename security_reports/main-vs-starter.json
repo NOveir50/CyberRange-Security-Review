@@ -1,0 +1,443 @@
+{
+  "meta": {
+    "base": "da4600b",
+    "head": "HEAD",
+    "changed_files": [
+      ".github/ISSUE_TEMPLATE/security-finding.md",
+      ".github/pull_request_template.md",
+      ".github/workflows/tests.yml",
+      "CONTRIBUTING.md",
+      "app.py",
+      "docs/evidence/README.md",
+      "docs/findings/README.md",
+      "docs/threat-model/CyberRange_Threat_Model_v3.tm7",
+      "docs/threat-model/README.md",
+      "tests/conftest.py",
+      "tests/test_cr_01_profile_role_escalation.py",
+      "tests/test_cr_03_activity_idor.py",
+      "tests/tests/test_cr_04_stored_xss.py"
+    ],
+    "changed_lines": 402,
+    "generated_at": "2026-12-13 18:58 UTC"
+  },
+  "scanners": [
+    {
+      "tool": "bandit",
+      "status": "ok",
+      "detail": "",
+      "scanned": [
+        "app.py",
+        "tests/conftest.py",
+        "tests/test_cr_01_profile_role_escalation.py",
+        "tests/test_cr_03_activity_idor.py",
+        "tests/tests/test_cr_04_stored_xss.py"
+      ]
+    },
+    {
+      "tool": "semgrep",
+      "status": "ok",
+      "detail": "",
+      "scanned": [
+        "app.py",
+        "tests/conftest.py",
+        "tests/test_cr_01_profile_role_escalation.py",
+        "tests/test_cr_03_activity_idor.py",
+        "tests/tests/test_cr_04_stored_xss.py"
+      ]
+    },
+    {
+      "tool": "pip-audit",
+      "status": "skipped",
+      "detail": "no requirements file changed",
+      "scanned": []
+    }
+  ],
+  "not_scanned": [],
+  "false_positive_store_problems": [],
+  "ai_assistance": {
+    "status": "skipped",
+    "detail": "ANTHROPIC_API_KEY not set; AI second opinion not produced"
+  },
+  "summary": {
+    "total": 9,
+    "suppressed_known_false_positives": 0,
+    "likely-false-positive": 9,
+    "severity_low": 3,
+    "severity_info": 6
+  },
+  "findings": [
+    {
+      "tool": "bandit",
+      "rule_id": "B106",
+      "title": "hardcoded password funcarg",
+      "file": "tests/conftest.py",
+      "line": 7,
+      "message": "Possible hardcoded password: 'test-only-secret'",
+      "scanner_severity": "low",
+      "cwe": "CWE-259",
+      "code": "    app.config.update(TESTING=True, SECRET_KEY=\"test-only-secret\",",
+      "end_line": 8,
+      "id": "SRA-001",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B106",
+          "line": 7,
+          "fingerprint": "9fff829ff84650bf"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "low",
+      "confidence": "high",
+      "category": "hardcoded-secret",
+      "stride": [
+        "Spoofing",
+        "Tampering"
+      ],
+      "stride_reasoning": "Flask signs the session cookie with SECRET_KEY. Knowing the key, an attacker forges a cookie for any user_id (Spoofing) and alters its contents (Tampering).",
+      "impact": "Log in as any user, including admin, without a password.",
+      "remediation": "Require SECRET_KEY from the environment and refuse to start without it; generate it with secrets.token_hex(32).",
+      "evidence": [
+        "bandit B106 (severity LOW, confidence MEDIUM)",
+        "Context reviewed: tests/conftest.py lines 6-8 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "9fff829ff84650bf"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B105",
+      "title": "hardcoded password string",
+      "file": "tests/test_cr_01_profile_role_escalation.py",
+      "line": 24,
+      "message": "Possible hardcoded password: 'MayaPass!2026'",
+      "scanner_severity": "low",
+      "cwe": "CWE-259",
+      "code": "    client.post(\"/login\", data={\"identity\": \"maya\", \"password\": \"MayaPass!2026\"})",
+      "end_line": 24,
+      "id": "SRA-002",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B105",
+          "line": 24,
+          "fingerprint": "b307eb20964ab967"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "low",
+      "confidence": "high",
+      "category": "hardcoded-secret",
+      "stride": [
+        "Spoofing",
+        "Tampering"
+      ],
+      "stride_reasoning": "Flask signs the session cookie with SECRET_KEY. Knowing the key, an attacker forges a cookie for any user_id (Spoofing) and alters its contents (Tampering).",
+      "impact": "Log in as any user, including admin, without a password.",
+      "remediation": "Require SECRET_KEY from the environment and refuse to start without it; generate it with secrets.token_hex(32).",
+      "evidence": [
+        "bandit B105 (severity LOW, confidence MEDIUM)",
+        "Context reviewed: tests/test_cr_01_profile_role_escalation.py lines 23-24 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "b307eb20964ab967"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B105",
+      "title": "hardcoded password string",
+      "file": "tests/test_cr_01_profile_role_escalation.py",
+      "line": 36,
+      "message": "Possible hardcoded password: 'MayaPass!2026'",
+      "scanner_severity": "low",
+      "cwe": "CWE-259",
+      "code": "    client.post(\"/login\", data={\"identity\": \"maya\", \"password\": \"MayaPass!2026\"})",
+      "end_line": 36,
+      "id": "SRA-005",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B105",
+          "line": 36,
+          "fingerprint": "b307eb20964ab967"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "low",
+      "confidence": "high",
+      "category": "hardcoded-secret",
+      "stride": [
+        "Spoofing",
+        "Tampering"
+      ],
+      "stride_reasoning": "Flask signs the session cookie with SECRET_KEY. Knowing the key, an attacker forges a cookie for any user_id (Spoofing) and alters its contents (Tampering).",
+      "impact": "Log in as any user, including admin, without a password.",
+      "remediation": "Require SECRET_KEY from the environment and refuse to start without it; generate it with secrets.token_hex(32).",
+      "evidence": [
+        "bandit B105 (severity LOW, confidence MEDIUM)",
+        "Context reviewed: tests/test_cr_01_profile_role_escalation.py lines 35-36 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "b307eb20964ab967"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_cr_01_profile_role_escalation.py",
+      "line": 25,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert role_of(\"maya\") == \"player\"",
+      "end_line": 25,
+      "id": "SRA-003",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 25,
+          "fingerprint": "e2933f4ef42c0805"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_cr_01_profile_role_escalation.py lines 23-25 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "e2933f4ef42c0805"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_cr_01_profile_role_escalation.py",
+      "line": 30,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert role_of(\"maya\") == \"player\"",
+      "end_line": 32,
+      "id": "SRA-004",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 30,
+          "fingerprint": "e2933f4ef42c0805"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 32,
+          "fingerprint": "c44adc56d8a0b775"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_cr_01_profile_role_escalation.py lines 23-32 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "e2933f4ef42c0805"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_cr_01_profile_role_escalation.py",
+      "line": 43,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert email == \"maya.new@cyberrange.local\"",
+      "end_line": 43,
+      "id": "SRA-006",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 43,
+          "fingerprint": "dc063e49a4d9a848"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_cr_01_profile_role_escalation.py lines 35-43 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "dc063e49a4d9a848"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_cr_03_activity_idor.py",
+      "line": 3,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert client.get(\"/api/team/2/activity\").status_code == 403",
+      "end_line": 3,
+      "id": "SRA-007",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 3,
+          "fingerprint": "9d5437e6e736c88b"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_cr_03_activity_idor.py lines 1-3 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "9d5437e6e736c88b"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_cr_03_activity_idor.py",
+      "line": 10,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert response.status_code == 200",
+      "end_line": 11,
+      "id": "SRA-008",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 10,
+          "fingerprint": "67eefed9e9610d48"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 11,
+          "fingerprint": "1c07d2c6a757352f"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_cr_03_activity_idor.py lines 6-11 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "67eefed9e9610d48"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/tests/test_cr_04_stored_xss.py",
+      "line": 8,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert payload not in html",
+      "end_line": 9,
+      "id": "SRA-009",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 8,
+          "fingerprint": "946f8d2e01678bf1"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 9,
+          "fingerprint": "42cb0d0952df1eea"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/tests/test_cr_04_stored_xss.py lines 1-9 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "946f8d2e01678bf1"
+    }
+  ],
+  "suppressed_known_false_positives": []
+}

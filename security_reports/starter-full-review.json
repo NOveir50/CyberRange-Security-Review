@@ -1,0 +1,847 @@
+{
+  "meta": {
+    "base": "empty tree (full review)",
+    "head": "HEAD",
+    "changed_files": [
+      ".github/workflows/tests.yml",
+      ".gitignore",
+      "README.md",
+      "app.py",
+      "instance/uploads/evidence_readme.txt",
+      "requirements.txt",
+      "tests/README.md",
+      "tests/test_smoke.py"
+    ],
+    "changed_lines": 408,
+    "generated_at": "2026-12-13 18:58 UTC"
+  },
+  "scanners": [
+    {
+      "tool": "bandit",
+      "status": "ok",
+      "detail": "",
+      "scanned": [
+        "app.py",
+        "tests/test_smoke.py"
+      ]
+    },
+    {
+      "tool": "semgrep",
+      "status": "ok",
+      "detail": "",
+      "scanned": [
+        "app.py",
+        "tests/test_smoke.py"
+      ]
+    },
+    {
+      "tool": "pip-audit",
+      "status": "ok",
+      "detail": "",
+      "scanned": [
+        "requirements.txt"
+      ]
+    }
+  ],
+  "not_scanned": [],
+  "false_positive_store_problems": [],
+  "ai_assistance": {
+    "status": "skipped",
+    "detail": "ANTHROPIC_API_KEY not set; AI second opinion not produced"
+  },
+  "summary": {
+    "total": 19,
+    "suppressed_known_false_positives": 0,
+    "actionable": 15,
+    "severity_high": 5,
+    "needs-review": 2,
+    "severity_medium": 12,
+    "likely-false-positive": 2,
+    "severity_low": 1,
+    "severity_info": 1
+  },
+  "findings": [
+    {
+      "tool": "semgrep",
+      "rule_id": "hardcoded-secret-key-default",
+      "title": "hardcoded secret key default",
+      "file": "app.py",
+      "line": 7,
+      "message": "SECRET_KEY falls back to a hardcoded value. Anyone who knows it can forge signed session cookies.",
+      "scanner_severity": "medium",
+      "cwe": "CWE-798",
+      "code": "app.config[\"SECRET_KEY\"] = os.environ.get(\"SECRET_KEY\", \"cyberrange-dev-secret-change-me\")",
+      "end_line": 7,
+      "id": "SRA-001",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "hardcoded-secret-key-default",
+          "line": 7,
+          "fingerprint": "72e2272d1cdff8b9"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "high",
+      "confidence": "medium",
+      "category": "hardcoded-secret",
+      "stride": [
+        "Spoofing",
+        "Tampering"
+      ],
+      "stride_reasoning": "Flask signs the session cookie with SECRET_KEY. Knowing the key, an attacker forges a cookie for any user_id (Spoofing) and alters its contents (Tampering).",
+      "impact": "Log in as any user, including admin, without a password.",
+      "remediation": "Require SECRET_KEY from the environment and refuse to start without it; generate it with secrets.token_hex(32).",
+      "evidence": [
+        "semgrep hardcoded-secret-key-default (severity WARNING)",
+        "Context reviewed: app.py lines 1-7 (surrounding code).",
+        "The hardcoded value is a fallback used whenever the SECRET_KEY environment variable is missing, which is the default way the app is started."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "72e2272d1cdff8b9"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "sql-built-with-string-formatting",
+      "title": "sql built with string formatting",
+      "file": "app.py",
+      "line": 142,
+      "message": "SQL query built with string formatting or concatenation. User input in the string can change the query (SQL injection). Use ? placeholders.",
+      "scanner_severity": "high",
+      "cwe": "CWE-89",
+      "code": "        sql = \"SELECT * FROM users WHERE username = '%s' OR email = '%s'\" % (identity, identity)",
+      "end_line": 143,
+      "id": "SRA-002",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "sql-built-with-string-formatting",
+          "line": 142,
+          "fingerprint": "90d8b1a7c3654ebb"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B608",
+          "line": 142,
+          "fingerprint": "0d98025fdb24bc0e"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "high",
+      "confidence": "high",
+      "category": "sql-injection",
+      "stride": [
+        "Tampering",
+        "Information Disclosure",
+        "Elevation of Privilege"
+      ],
+      "stride_reasoning": "User input changes the structure of the SQL query: the attacker can read rows they should not see (Information Disclosure), modify data (Tampering) and bypass login or role checks that rely on the query (Elevation of Privilege).",
+      "impact": "Read or modify any table, including users and flag hashes; log in without a password.",
+      "remediation": "Use parameterised queries with ? placeholders and pass values separately; never build SQL with f-strings, % or +.",
+      "evidence": [
+        "semgrep sql-built-with-string-formatting (severity ERROR)",
+        "bandit B608 (severity MEDIUM, confidence LOW)",
+        "Reported independently by 2 tools (bandit, semgrep).",
+        "Context reviewed: app.py lines 137-143 (enclosing function).",
+        "The enclosing function reads user input (request.*) that reaches the string-built query."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "90d8b1a7c3654ebb"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "privileged-field-from-request",
+      "title": "privileged field from request",
+      "file": "app.py",
+      "line": 239,
+      "message": "A privilege field (role / is_admin) is read from the request and written to the database. Users can grant themselves privileges (mass assignment).",
+      "scanner_severity": "high",
+      "cwe": "CWE-915",
+      "code": "        role=request.form.get(\"role\"); email=request.form.get(\"email\",\"\")",
+      "end_line": 240,
+      "id": "SRA-005",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "privileged-field-from-request",
+          "line": 239,
+          "fingerprint": "5f2cf45ce80dfed7"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "high",
+      "confidence": "high",
+      "category": "mass-assignment",
+      "stride": [
+        "Elevation of Privilege",
+        "Tampering"
+      ],
+      "stride_reasoning": "A privilege field is taken from the request: a normal user grants themselves a higher role (Elevation of Privilege) by modifying their own user record (Tampering).",
+      "impact": "Any registered user becomes admin or author.",
+      "remediation": "Never accept privilege fields from user input; allow-list the editable fields and change roles only through an admin-only route.",
+      "evidence": [
+        "semgrep privileged-field-from-request (severity ERROR)",
+        "Context reviewed: app.py lines 237-240 (enclosing function).",
+        "A privilege field from request.form is written to the database with no role check."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "5f2cf45ce80dfed7"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "send-file-with-user-path",
+      "title": "send file with user path",
+      "file": "app.py",
+      "line": 250,
+      "message": "send_file() is given a path joined from user input. ../ sequences can read files outside the upload folder (path traversal). Use safe_join / secure_filename and check the resolved path.",
+      "scanner_severity": "high",
+      "cwe": "CWE-22",
+      "code": "    path=os.path.join(app.config[\"UPLOAD_FOLDER\"],filename)",
+      "end_line": 252,
+      "id": "SRA-006",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "send-file-with-user-path",
+          "line": 250,
+          "fingerprint": "bfc84d25dc46b98c"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "high",
+      "confidence": "high",
+      "category": "path-traversal",
+      "stride": [
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "A ../ path makes the server read files outside the upload folder, disclosing source code, the database or secrets (Information Disclosure).",
+      "impact": "Download of arbitrary files readable by the app, e.g. app.py or instance/cyberrange.sqlite.",
+      "remediation": "Use werkzeug.utils.safe_join (or send_from_directory) and reject paths that resolve outside the upload folder.",
+      "evidence": [
+        "semgrep send-file-with-user-path (severity ERROR)",
+        "Context reviewed: app.py lines 249-252 (enclosing function).",
+        "The URL path is joined to the upload folder with no sanitiser or containment check."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "bfc84d25dc46b98c"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "sql-built-with-string-formatting",
+      "title": "sql built with string formatting",
+      "file": "app.py",
+      "line": 258,
+      "message": "SQL query built with string formatting or concatenation. User input in the string can change the query (SQL injection). Use ? placeholders.",
+      "scanner_severity": "high",
+      "cwe": "CWE-89",
+      "code": "    sql=f\"SELECT id,title,category,points FROM challenges WHERE title LIKE '%{q}%' OR category LIKE '%{q}%'\"",
+      "end_line": 259,
+      "id": "SRA-007",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "sql-built-with-string-formatting",
+          "line": 258,
+          "fingerprint": "008040cee47faf7d"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B608",
+          "line": 258,
+          "fingerprint": "da5f7f7b4f0f48fc"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "high",
+      "confidence": "high",
+      "category": "sql-injection",
+      "stride": [
+        "Tampering",
+        "Information Disclosure",
+        "Elevation of Privilege"
+      ],
+      "stride_reasoning": "User input changes the structure of the SQL query: the attacker can read rows they should not see (Information Disclosure), modify data (Tampering) and bypass login or role checks that rely on the query (Elevation of Privilege).",
+      "impact": "Read or modify any table, including users and flag hashes; log in without a password.",
+      "remediation": "Use parameterised queries with ? placeholders and pass values separately; never build SQL with f-strings, % or +.",
+      "evidence": [
+        "semgrep sql-built-with-string-formatting (severity ERROR)",
+        "bandit B608 (severity MEDIUM, confidence LOW)",
+        "Reported independently by 2 tools (bandit, semgrep).",
+        "Context reviewed: app.py lines 256-259 (enclosing function).",
+        "The enclosing function reads user input (request.*) that reaches the string-built query."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "008040cee47faf7d"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "html-built-by-string-concatenation",
+      "title": "html built by string concatenation",
+      "file": "app.py",
+      "line": 224,
+      "message": "HTML is built by concatenating or formatting strings in Python, which bypasses Jinja2 autoescaping. Values from users can inject script (XSS).",
+      "scanner_severity": "medium",
+      "cwe": "CWE-79",
+      "code": "    return page(\"<h1>Team: \"+t[\"name\"]+\"</h1><ul>\"+\"\".join(f\"<li>{m['username']} — {m['member_role']}</li>\" for m in members)+\"</ul><a href=/api/team/\"+str(team_id)+\"/activity>Activity API</a>\")",
+      "end_line": 224,
+      "id": "SRA-004",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "html-built-by-string-concatenation",
+          "line": 224,
+          "fingerprint": "952fff8669d090d2"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "medium",
+      "category": "cross-site-scripting",
+      "stride": [
+        "Tampering",
+        "Spoofing",
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Injected script runs in other users' browsers: it alters the page they see (Tampering), performs actions as them (Spoofing) and can read data shown to them (Information Disclosure).",
+      "impact": "Script execution in other players' or admins' sessions.",
+      "remediation": "Render values through Jinja2 templates with autoescaping ({{ value }}) instead of building HTML with string concatenation or f-strings; never mark user data |safe.",
+      "evidence": [
+        "semgrep html-built-by-string-concatenation (severity WARNING)",
+        "Context reviewed: app.py lines 220-224 (enclosing function).",
+        "HTML is concatenated with request input or database values, bypassing autoescaping."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "952fff8669d090d2"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "html-built-by-string-concatenation",
+      "title": "html built by string concatenation",
+      "file": "app.py",
+      "line": 260,
+      "message": "HTML is built by concatenating or formatting strings in Python, which bypasses Jinja2 autoescaping. Values from users can inject script (XSS).",
+      "scanner_severity": "medium",
+      "cwe": "CWE-79",
+      "code": "    return page(\"<h1>Search</h1><form><input name=q value='\"+q+\"'><button>Search</button></form><ul>\"+",
+      "end_line": 261,
+      "id": "SRA-008",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "html-built-by-string-concatenation",
+          "line": 260,
+          "fingerprint": "3ca1565811ece187"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "medium",
+      "category": "cross-site-scripting",
+      "stride": [
+        "Tampering",
+        "Spoofing",
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Injected script runs in other users' browsers: it alters the page they see (Tampering), performs actions as them (Spoofing) and can read data shown to them (Information Disclosure).",
+      "impact": "Script execution in other players' or admins' sessions.",
+      "remediation": "Render values through Jinja2 templates with autoescaping ({{ value }}) instead of building HTML with string concatenation or f-strings; never mark user data |safe.",
+      "evidence": [
+        "semgrep html-built-by-string-concatenation (severity WARNING)",
+        "Context reviewed: app.py lines 256-261 (enclosing function).",
+        "HTML is concatenated with request input or database values, bypassing autoescaping."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "3ca1565811ece187"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "flask-debug-enabled",
+      "title": "flask debug enabled",
+      "file": "app.py",
+      "line": 320,
+      "message": "Flask debug mode enables the Werkzeug debugger, which allows code execution if reachable.",
+      "scanner_severity": "high",
+      "cwe": "CWE-489",
+      "code": "    app.run(host=\"127.0.0.1\",port=5000,debug=True)",
+      "end_line": 320,
+      "id": "SRA-010",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "flask-debug-enabled",
+          "line": 320,
+          "fingerprint": "4e4be09413292ff3"
+        },
+        {
+          "tool": "bandit",
+          "rule_id": "B201",
+          "line": 320,
+          "fingerprint": "1468629dc9626eaa"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "debug-mode",
+      "stride": [
+        "Elevation of Privilege"
+      ],
+      "stride_reasoning": "The Werkzeug debugger executes Python sent from the browser; anyone who reaches it runs code as the server (Elevation of Privilege).",
+      "impact": "Remote code execution on the host if the debugger is reachable.",
+      "remediation": "Never run with debug=True outside local development; control it with an environment variable that defaults to off.",
+      "evidence": [
+        "semgrep flask-debug-enabled (severity WARNING)",
+        "bandit B201 (severity HIGH, confidence MEDIUM)",
+        "Reported independently by 2 tools (bandit, semgrep).",
+        "Context reviewed: app.py lines 312-320 (enclosing function).",
+        "Bound to 127.0.0.1, so only local users reach the debugger; severity lowered. Still dangerous if the host or deployment method changes.",
+        "Confidence raised: more than one tool reports this issue."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "4e4be09413292ff3"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-1377",
+      "title": "Vulnerable dependency flask 3.1.0",
+      "file": "requirements.txt",
+      "line": 1,
+      "message": "In Flask 3.1.0, the way fallback key configuration was handled resulted in the last fallback key being used for signing, rather than the current signing key.  Signing is provided by the `itsdangerous` library. A list of keys can be passed, and it expects the last (top) key in the list to be the most recent key, and uses that for signing. Flask was incorrectly constructing that list in reverse, pas",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Flask==3.1.0",
+      "end_line": 1,
+      "id": "SRA-011",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-1377",
+          "line": 1,
+          "fingerprint": "3fd44b990a1bdf7a"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Spoofing"
+      ],
+      "stride_reasoning": "Derived from the advisory text: the advisory concerns signing keys / authentication.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-1377 affects flask==3.1.0; fixed in: 3.1.1",
+        "Context reviewed: requirements.txt lines 1-1 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "3fd44b990a1bdf7a"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-2151",
+      "title": "Vulnerable dependency flask 3.1.0",
+      "file": "requirements.txt",
+      "line": 1,
+      "message": "When the `session` object is accessed, Flask should set the `Vary: Cookie` header. This instructs caches not to cache the response, as it may contain information specific to a logged in user. This is handled in most cases, but some forms of access such as the Python `in` operator were overlooked.  The severity depends on the application's use of the session, and the cache's behavior regarding cook",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Flask==3.1.0",
+      "end_line": 1,
+      "id": "SRA-012",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-2151",
+          "line": 1,
+          "fingerprint": "2bb03bfd339b5f78"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Spoofing"
+      ],
+      "stride_reasoning": "Derived from the advisory text: the advisory concerns signing keys / authentication.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-2151 affects flask==3.1.0; fixed in: 3.1.3",
+        "Context reviewed: requirements.txt lines 1-1 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "2bb03bfd339b5f78"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-2046",
+      "title": "Vulnerable dependency werkzeug 3.1.3",
+      "file": "requirements.txt",
+      "line": 2,
+      "message": "Werkzeug's `safe_join` function allows path segments with Windows device names. On Windows, there are special device names such as `CON`, `AUX`, etc that are implicitly present and readable in every directory. `send_from_directory` uses `safe_join` to safely serve files at user-specified paths under a directory. If the application is running on Windows, and the requested path ends with a special d",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Werkzeug==3.1.3",
+      "end_line": 2,
+      "id": "SRA-013",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-2046",
+          "line": 2,
+          "fingerprint": "aeba008120761ade"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Derived from the advisory text: the advisory mentions data exposure.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-2046 affects werkzeug==3.1.3; fixed in: 3.1.4",
+        "Context reviewed: requirements.txt lines 1-2 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "aeba008120761ade"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-2044",
+      "title": "Vulnerable dependency werkzeug 3.1.3",
+      "file": "requirements.txt",
+      "line": 2,
+      "message": "Werkzeug's `safe_join` function allows path segments with Windows device names that have file extensions or trailing spaces. On Windows, there are special device names such as `CON`, `AUX`, etc that are implicitly present and readable in every directory. Windows still accepts them with any file extension, such as `CON.txt`, or trailing spaces such as `CON `.  This was previously reported as https:",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Werkzeug==3.1.3",
+      "end_line": 2,
+      "id": "SRA-014",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-2044",
+          "line": 2,
+          "fingerprint": "61178ae433d63c93"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Derived from the advisory text: the advisory mentions data exposure.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-2044 affects werkzeug==3.1.3; fixed in: 3.1.5",
+        "Context reviewed: requirements.txt lines 1-2 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "61178ae433d63c93"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-2320",
+      "title": "Vulnerable dependency werkzeug 3.1.3",
+      "file": "requirements.txt",
+      "line": 2,
+      "message": "Werkzeug's `safe_join` function allows Windows device names as filenames if when preceded by other path segments.  This was previously reported as https://github.com/pallets/werkzeug/security/advisories/GHSA-hgf8-39gv-g3f2, but the added filtering failed to account for the fact that `safe_join` accepts paths with multiple segments, such as `example/NUL`.  `send_from_directory` uses `safe_join` to ",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Werkzeug==3.1.3",
+      "end_line": 2,
+      "id": "SRA-015",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-2320",
+          "line": 2,
+          "fingerprint": "4ae647ea46266f8f"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "Derived from the advisory text: no keyword matched; reviewer must confirm from the advisory.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-2320 affects werkzeug==3.1.3; fixed in: 3.1.6",
+        "Context reviewed: requirements.txt lines 1-2 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "4ae647ea46266f8f"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-4312",
+      "title": "Vulnerable dependency werkzeug 3.1.3",
+      "file": "requirements.txt",
+      "line": 2,
+      "message": "Werkzeug's `safe_join` function allows Windows device names as filenames when they have an empty ADS marker on NTFS.  This was previously reported as https://github.com/pallets/werkzeug/security/advisories/GHSA-hgf8-39gv-g3f2, but the added filtering failed to account for the fact Windows allows special device names with an empty ADS marker, such as `NUL:`.  `send_from_directory` uses `safe_join` ",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "Werkzeug==3.1.3",
+      "end_line": 2,
+      "id": "SRA-016",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-4312",
+          "line": 2,
+          "fingerprint": "b22ca2fa12979251"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "Derived from the advisory text: no keyword matched; reviewer must confirm from the advisory.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-4312 affects werkzeug==3.1.3; fixed in: 3.1.9",
+        "Context reviewed: requirements.txt lines 1-2 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "b22ca2fa12979251"
+    },
+    {
+      "tool": "pip-audit",
+      "rule_id": "PYSEC-2026-1845",
+      "title": "Vulnerable dependency pytest 8.3.4",
+      "file": "requirements.txt",
+      "line": 3,
+      "message": "pytest through 9.0.2 on UNIX relies on directories with the `/tmp/pytest-of-{user}` name pattern, which allows local users to cause a denial of service or possibly gain privileges.",
+      "scanner_severity": "high",
+      "cwe": "CWE-1395",
+      "code": "pytest==8.3.4",
+      "end_line": 3,
+      "id": "SRA-017",
+      "sources": [
+        {
+          "tool": "pip-audit",
+          "rule_id": "PYSEC-2026-1845",
+          "line": 3,
+          "fingerprint": "a6b4229ab575c7f8"
+        }
+      ],
+      "verdict": "actionable",
+      "severity": "medium",
+      "confidence": "high",
+      "category": "vulnerable-dependency",
+      "stride": [
+        "Denial of Service"
+      ],
+      "stride_reasoning": "Derived from the advisory text: the advisory mentions resource exhaustion or crashes.",
+      "impact": "Depends on the advisory; see the evidence.",
+      "remediation": "Upgrade the package to a fixed version listed in the evidence and re-run the tests.",
+      "evidence": [
+        "pip-audit PYSEC-2026-1845 affects pytest==8.3.4; fixed in: 9.0.3",
+        "Context reviewed: requirements.txt lines 1-3 (surrounding code).",
+        "Version pinned in the requirements file matches the advisory exactly."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "a6b4229ab575c7f8"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "html-built-by-string-concatenation",
+      "title": "html built by string concatenation",
+      "file": "app.py",
+      "line": 215,
+      "message": "HTML is built by concatenating or formatting strings in Python, which bypasses Jinja2 autoescaping. Values from users can inject script (XSS).",
+      "scanner_severity": "medium",
+      "cwe": "CWE-79",
+      "code": "    return page(\"<h1>Leaderboard</h1><table><tr><th>Team</th><th>Score</th></tr>\"+",
+      "end_line": 216,
+      "id": "SRA-003",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "html-built-by-string-concatenation",
+          "line": 215,
+          "fingerprint": "5cfea7d3398714ef"
+        }
+      ],
+      "verdict": "needs-review",
+      "severity": "medium",
+      "confidence": "low",
+      "category": "cross-site-scripting",
+      "stride": [
+        "Tampering",
+        "Spoofing",
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Injected script runs in other users' browsers: it alters the page they see (Tampering), performs actions as them (Spoofing) and can read data shown to them (Information Disclosure).",
+      "impact": "Script execution in other players' or admins' sessions.",
+      "remediation": "Render values through Jinja2 templates with autoescaping ({{ value }}) instead of building HTML with string concatenation or f-strings; never mark user data |safe.",
+      "evidence": [
+        "semgrep html-built-by-string-concatenation (severity WARNING)",
+        "Context reviewed: app.py lines 212-216 (enclosing function).",
+        "HTML is concatenated, but the inserted values may be constants."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "5cfea7d3398714ef"
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "html-built-by-string-concatenation",
+      "title": "html built by string concatenation",
+      "file": "app.py",
+      "line": 267,
+      "message": "HTML is built by concatenating or formatting strings in Python, which bypasses Jinja2 autoescaping. Values from users can inject script (XSS).",
+      "scanner_severity": "medium",
+      "cwe": "CWE-79",
+      "code": "    return page(\"<h1>Challenge Management</h1><a href=/manage/new>New challenge</a><ul>\"+",
+      "end_line": 268,
+      "id": "SRA-009",
+      "sources": [
+        {
+          "tool": "semgrep",
+          "rule_id": "html-built-by-string-concatenation",
+          "line": 267,
+          "fingerprint": "f08516e04e70d90c"
+        }
+      ],
+      "verdict": "needs-review",
+      "severity": "medium",
+      "confidence": "low",
+      "category": "cross-site-scripting",
+      "stride": [
+        "Tampering",
+        "Spoofing",
+        "Information Disclosure"
+      ],
+      "stride_reasoning": "Injected script runs in other users' browsers: it alters the page they see (Tampering), performs actions as them (Spoofing) and can read data shown to them (Information Disclosure).",
+      "impact": "Script execution in other players' or admins' sessions.",
+      "remediation": "Render values through Jinja2 templates with autoescaping ({{ value }}) instead of building HTML with string concatenation or f-strings; never mark user data |safe.",
+      "evidence": [
+        "semgrep html-built-by-string-concatenation (severity WARNING)",
+        "Context reviewed: app.py lines 265-268 (enclosing function).",
+        "HTML is concatenated, but the inserted values may be constants."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "f08516e04e70d90c"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B106",
+      "title": "hardcoded password funcarg",
+      "file": "tests/test_smoke.py",
+      "line": 5,
+      "message": "Possible hardcoded password: 'test-only-secret'",
+      "scanner_severity": "low",
+      "cwe": "CWE-259",
+      "code": "    app.config.update(TESTING=True, SECRET_KEY='test-only-secret')",
+      "end_line": 5,
+      "id": "SRA-018",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B106",
+          "line": 5,
+          "fingerprint": "1d4e4b242f79fe8f"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "low",
+      "confidence": "high",
+      "category": "hardcoded-secret",
+      "stride": [
+        "Spoofing",
+        "Tampering"
+      ],
+      "stride_reasoning": "Flask signs the session cookie with SECRET_KEY. Knowing the key, an attacker forges a cookie for any user_id (Spoofing) and alters its contents (Tampering).",
+      "impact": "Log in as any user, including admin, without a password.",
+      "remediation": "Require SECRET_KEY from the environment and refuse to start without it; generate it with secrets.token_hex(32).",
+      "evidence": [
+        "bandit B106 (severity LOW, confidence MEDIUM)",
+        "Context reviewed: tests/test_smoke.py lines 4-5 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "1d4e4b242f79fe8f"
+    },
+    {
+      "tool": "bandit",
+      "rule_id": "B101",
+      "title": "assert used",
+      "file": "tests/test_smoke.py",
+      "line": 8,
+      "message": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "scanner_severity": "low",
+      "cwe": "CWE-703",
+      "code": "    assert response.status_code == 200",
+      "end_line": 8,
+      "id": "SRA-019",
+      "sources": [
+        {
+          "tool": "bandit",
+          "rule_id": "B101",
+          "line": 8,
+          "fingerprint": "deced7fc874fd75f"
+        }
+      ],
+      "verdict": "likely-false-positive",
+      "severity": "info",
+      "confidence": "high",
+      "category": "other",
+      "stride": [
+        "Tampering"
+      ],
+      "stride_reasoning": "No specific mapping for this weakness; Tampering is a placeholder. The reviewer must confirm the category.",
+      "impact": "See the scanner message.",
+      "remediation": "See the scanner message and the rule documentation.",
+      "evidence": [
+        "bandit B101 (severity LOW, confidence HIGH)",
+        "Context reviewed: tests/test_smoke.py lines 4-8 (enclosing function).",
+        "Located in test code, which is not deployed."
+      ],
+      "human_review_status": "pending-human-review",
+      "ai_note": "",
+      "fingerprint": "deced7fc874fd75f"
+    }
+  ],
+  "suppressed_known_false_positives": []
+}
