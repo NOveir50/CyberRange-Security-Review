@@ -36,3 +36,7 @@ Never commit real credentials, tokens, or personal data.
 - Workflow (issue → branch → PR → review): see [CONTRIBUTING.md](CONTRIBUTING.md)
 - Findings index: [docs/findings/README.md](docs/findings/README.md)
 - Threat model: [docs/threat-model/](docs/threat-model/)
+
+## Security review agent
+
+Pull requests are reviewed automatically by the security review agent. See [security_agent/README.md](security_agent/README.md) and [AGENT_CHALLENGE.md](AGENT_CHALLENGE.md).

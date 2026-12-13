@@ -1,0 +1,74 @@
+rules:
+  - id: sql-built-with-string-formatting
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with string formatting or concatenation. User input in the string can change the query (SQL injection). Use ? placeholders.
+    metadata: {cwe: "CWE-89"}
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute("..." % $X, ...)
+      - pattern: |
+          $SQL = f"..."
+          ...
+          $DB.execute($SQL, ...)
+      - pattern: |
+          $SQL = "..." % $X
+          ...
+          $DB.execute($SQL, ...)
+      - pattern: |
+          $SQL = "..." + $X
+          ...
+          $DB.execute($SQL, ...)
+
+  - id: html-built-by-string-concatenation
+    languages: [python]
+    severity: WARNING
+    message: HTML is built by concatenating or formatting strings in Python, which bypasses Jinja2 autoescaping. Values from users can inject script (XSS).
+    metadata: {cwe: "CWE-79"}
+    pattern-either:
+      - pattern: page("..." + $X + ...)
+      - pattern: page(f"...")
+      - pattern: render_template_string("..." + $X + ...)
+      - pattern: render_template_string(f"...")
+
+  - id: send-file-with-user-path
+    languages: [python]
+    severity: ERROR
+    message: send_file() is given a path joined from user input. ../ sequences can read files outside the upload folder (path traversal). Use safe_join / secure_filename and check the resolved path.
+    metadata: {cwe: "CWE-22"}
+    pattern: |
+      $P = os.path.join($BASE, $USER)
+      ...
+      send_file($P, ...)
+
+  - id: privileged-field-from-request
+    languages: [python]
+    severity: ERROR
+    message: A privilege field (role / is_admin) is read from the request and written to the database. Users can grant themselves privileges (mass assignment).
+    metadata: {cwe: "CWE-915"}
+    patterns:
+      - pattern: |
+          $R = request.form.get("$FIELD", ...)
+          ...
+          $DB.execute($Q, ...)
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: ^(role|is_admin|admin|permissions)$
+      - metavariable-regex:
+          metavariable: $Q
+          regex: (?i).*(role|is_admin|admin|permissions).*
+
+  - id: flask-debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode enables the Werkzeug debugger, which allows code execution if reachable.
+    metadata: {cwe: "CWE-489"}
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: hardcoded-secret-key-default
+    languages: [python]
+    severity: WARNING
+    message: SECRET_KEY falls back to a hardcoded value. Anyone who knows it can forge signed session cookies.
+    metadata: {cwe: "CWE-798"}
+    pattern: $APP.config["SECRET_KEY"] = os.environ.get("...", "...")

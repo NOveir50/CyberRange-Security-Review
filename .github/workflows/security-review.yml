@@ -1,0 +1,52 @@
+name: Security review agent
+
+# pull_request (not pull_request_target): the PR's code runs without write access
+# to the repository and without repository secrets when the PR comes from a fork.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read          # read-only: the agent must never push, commit or merge
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR with full history (needed to diff against the base branch)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scanners
+        # continue-on-error: if a tool fails to install, the agent reports it as unavailable
+        continue-on-error: true
+        run: pip install bandit semgrep pip-audit
+
+      - name: Run the security review agent on the changed lines
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional; AI step is skipped when empty
+        run: python -m security_agent --base "origin/${{ github.base_ref }}" --head HEAD
+
+      - name: Add the report to the job summary
+        if: always()
+        run: |
+          if [ -f security_reports/security-review.md ]; then
+            cat security_reports/security-review.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Security review agent did not produce a report. Check the previous step's log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the reports as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-review-pr-${{ github.event.pull_request.number }}
+          path: security_reports/
+          if-no-files-found: warn
