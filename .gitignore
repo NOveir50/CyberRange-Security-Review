@@ -1,17 +1,6 @@
-# Python virtual environment (each member creates their own)
-.venv/
-venv/
-
-# Python cache files
-__pycache__/
+﻿__pycache__/
 *.pyc
 .pytest_cache/
-
-# Local SQLite database: recreated automatically, changes with every test run
-instance/cyberrange.sqlite
-
-# Editor / OS files
 .vscode/
-.idea/
-.DS_Store
-Thumbs.db
+.venv/
+instance/*.sqlite

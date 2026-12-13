@@ -31,8 +31,3 @@ Review the routes, database schema, session behavior, templates, API responses, 
 ## Safety
 Use only localhost or an isolated teaching VM. Do not test against systems you do not own.
 Never commit real credentials, tokens, or personal data.
-
-## Team security review
-- Workflow (issue → branch → PR → review): see [CONTRIBUTING.md](CONTRIBUTING.md)
-- Findings index: [docs/findings/README.md](docs/findings/README.md)
-- Threat model: [docs/threat-model/](docs/threat-model/)

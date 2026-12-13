@@ -1,10 +1,12 @@
-import os, sqlite3
+import os, secrets, sqlite3
 from functools import wraps
 from flask import Flask, g, request, session, redirect, url_for, flash, jsonify, abort, send_file, render_template_string, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "cyberrange-dev-secret-change-me")
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["DATABASE"] = os.path.join(app.root_path, "instance", "cyberrange.sqlite")
 app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "instance", "uploads")
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
@@ -45,6 +47,26 @@ CREATE TABLE IF NOT EXISTS solves(id INTEGER PRIMARY KEY, team_id INTEGER, chall
  points_awarded INTEGER, solved_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY, author_id INTEGER, title TEXT, body TEXT);
 """
+
+def get_csrf_token():
+  if "csrf_token" not in session:
+    session["csrf_token"] = secrets.token_hex(32)
+  return session["csrf_token"]
+
+app.jinja_env.globals["csrf_token"] = get_csrf_token
+
+@app.before_request
+def verify_csrf():
+  if request.method in ("POST", "PUT", "DELETE") and request.endpoint not in (
+      "login",
+      "register",
+  ):
+    expected = session.get("csrf_token")
+    submitted = request.form.get("csrf_token") or request.headers.get(
+        "X-CSRF-Token"
+    )
+    if not expected or not submitted or submitted != expected:
+      abort(403)
 
 def db():
     if "db" not in g:
@@ -183,10 +205,13 @@ def challenge(challenge_id):
     c=db().execute("SELECT * FROM challenges WHERE id=?",(challenge_id,)).fetchone()
     if not c: abort(404)
     return page("""<h1>{{c.title}}</h1><p>{{c.category}} · {{c.points}} points</p>
-      <div class=card>{{c.description|safe}}</div>
-      <details><summary>Hint</summary><p>{{c.hint}}</p></details>
-      {% if c.file_name %}<a href="/challenge-file/{{c.file_name}}">Download challenge file</a>{% endif %}
-      <form method=post action="/submit/{{c.id}}"><label>Flag</label><input name=flag><button>Submit flag</button></form>""", c=c)
+        <div class=card>{{c.description|safe}}</div>
+        <details><summary>Hint</summary><p>{{c.hint}}</p></details>
+        {% if c.file_name %}<a href="/challenge-file/{{c.file_name}}">Download challenge file</a>{% endif %}
+        <form method=post action="/submit/{{c.id}}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Flag</label><input name=flag><button>Submit flag</button>
+        </form>""", c=c,)
 
 @app.route("/submit/<int:challenge_id>", methods=["POST"])
 @login_required
@@ -241,8 +266,11 @@ def profile():
         db().execute("UPDATE users SET email=? WHERE id=?",(email,session["user_id"]))
         db().commit(); flash("Profile updated."); return redirect("/profile")
     u=db().execute("SELECT * FROM users WHERE id=?",(session["user_id"],)).fetchone()
-    return page("""<h1>Profile</h1><form method=post><label>Email</label><input name=email value="{{u.email}}">
-      <label>Role preference</label><input name=role value="{{u.role}}"><button>Save</button></form>""",u=u)
+    return page(
+        """<h1>Profile</h1><form method=post>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Email</label><input name=email value="{{u.email}}">
+        <label>Role preference</label><input name=role value="{{u.role}}"><button>Save</button></form>""", u=u,)
 
 @app.route("/challenge-file/<path:filename>")
 @login_required
@@ -282,10 +310,11 @@ def new_challenge():
            request.form.get("hint"),filename))
         db().commit(); return redirect("/manage")
     return page("""<h1>New challenge</h1><form method=post enctype=multipart/form-data>
-      <label>Title</label><input name=title><label>Category</label><input name=category>
-      <label>Description</label><textarea name=description></textarea><label>Points</label><input name=points type=number>
-      <label>Flag</label><input name=flag><label>Hint</label><textarea name=hint></textarea>
-      <label>Challenge file</label><input name=file type=file><button>Create</button></form>""")
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Title</label><input name=title><label>Category</label><input name=category>
+        <label>Description</label><textarea name=description></textarea><label>Points</label><input name=points type=number>
+        <label>Flag</label><input name=flag><label>Hint</label><textarea name=hint></textarea>
+        <label>Challenge file</label><input name=file type=file><button>Create</button></form>""")
 
 @app.route("/manage/announcement",methods=["POST"])
 @role_required("admin","author")
