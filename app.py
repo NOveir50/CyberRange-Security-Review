@@ -1,15 +1,22 @@
 import os, sqlite3
 from functools import wraps
-from flask import Flask, g, request, session, redirect, url_for, flash, jsonify, abort, send_file, render_template_string, current_app
+from flask import (
+    Flask, g, request, session, redirect, url_for, flash,
+    jsonify, abort, send_file, send_from_directory, render_template_string
+)
 from werkzeug.security import generate_password_hash, check_password_hash
-from markupsafe import escape
-
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "cyberrange-dev-secret-change-me")
 app.config["DATABASE"] = os.path.join(app.root_path, "instance", "cyberrange.sqlite")
 app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "instance", "uploads")
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+ALLOWED_CHALLENGE_EXTENSIONS = {"txt", "pdf", "zip", "png", "jpg", "jpeg", "pcap", "bin", "c", "py"}
+
+def allowed_challenge_file(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_CHALLENGE_EXTENSIONS
 
 LAYOUT = """
 <!doctype html><html><head><title>CyberRange CTF</title>
@@ -140,7 +147,6 @@ def login():
     if request.method=="POST":
         identity=request.form.get("identity","").strip()
         password=request.form.get("password","")
-        # Search by username or email.
         sql = "SELECT * FROM users WHERE username = '%s' OR email = '%s'" % (identity, identity)
         user=db().execute(sql).fetchone()
         if user and check_password_hash(user["password_hash"],password):
@@ -163,11 +169,11 @@ def logout():
 def dashboard():
     comps=db().execute("SELECT * FROM competitions ORDER BY id DESC").fetchall()
     anns=db().execute("SELECT announcements.*,users.username author FROM announcements JOIN users ON users.id=announcements.author_id ORDER BY id DESC").fetchall()
-    return page("""<h1>CyberRange Operations Hub</h1><p>Welcome, {{uid}}</p>
-      {% for c in comps %}<div class=card><h2>{{c.name}}</h2><p>{{c.description}}</p><a href="/competition/{{c.id}}">Open competition</a> <a href="/leaderboard/{{c.id}}">Leaderboard</a></div>{% endfor %}
-      {% for a in anns %}<div class=card><h3>{{a.title}}</h3><div>{{a.body}}</div><small>By {{a.author}}</small></div>{% endfor %}""",
-      uid=session.get("user_id"), comps=comps, anns=anns)
-    
+    body="<h1>CyberRange Operations Hub</h1><p>Welcome, "+str(session.get("user_id"))+"</p>"
+    for c in comps: body+=f"<div class=card><h2>{c['name']}</h2><p>{c['description']}</p><a href=/competition/{c['id']}>Open competition</a> <a href=/leaderboard/{c['id']}>Leaderboard</a></div>"
+    for a in anns: body+=f"<div class=card><h3>{a['title']}</h3><div>{a['body']}</div><small>By {a['author']}</small></div>"
+    return page(body)
+
 @app.route("/competition/<int:cid>")
 @login_required
 def competition(cid):
@@ -248,9 +254,14 @@ def profile():
 @app.route("/challenge-file/<path:filename>")
 @login_required
 def challenge_file(filename):
-    path=os.path.join(app.config["UPLOAD_FOLDER"],filename)
-    if not os.path.exists(path): abort(404)
-    return send_file(path,as_attachment=True)
+    upload_root = os.path.realpath(app.config["UPLOAD_FOLDER"])
+    target_path = os.path.realpath(os.path.join(upload_root, filename))
+    if os.path.commonpath([upload_root, target_path]) != upload_root:
+        abort(403)
+    if not os.path.isfile(target_path):
+        abort(404)
+    rel_name = os.path.relpath(target_path, upload_root)
+    return send_from_directory(upload_root, rel_name, as_attachment=True)
 
 @app.route("/search")
 @login_required
@@ -274,8 +285,17 @@ def new_challenge():
     if request.method=="POST":
         f=request.files.get("file"); filename=None
         if f and f.filename:
-            filename=f.filename
-            f.save(os.path.join(app.config["UPLOAD_FOLDER"],filename))
+            if not allowed_challenge_file(f.filename):
+                flash("Unsupported challenge file type.")
+                return redirect("/manage/new")
+            safe_name = secure_filename(f.filename)
+            if not safe_name or not allowed_challenge_file(safe_name):
+                flash("Invalid challenge filename.")
+                return redirect("/manage/new")
+            filename = safe_name
+            upload_root = os.path.realpath(app.config["UPLOAD_FOLDER"])
+            os.makedirs(upload_root, exist_ok=True)
+            f.save(os.path.join(upload_root, filename))
         db().execute("""INSERT INTO challenges(competition_id,title,category,description,points,flag_hash,hint,file_name,is_published)
           VALUES(1,?,?,?,?,?,?,?,1)""",
           (request.form.get("title"),request.form.get("category"),request.form.get("description"),
